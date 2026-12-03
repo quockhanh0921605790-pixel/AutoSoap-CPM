@@ -66,8 +66,8 @@ const unsigned long TEMP_CONVERSION_TIME = 750;
 // =====================================================
 
 // XXX = thay bằng giá trị thực nghiệm sau khi calibrate
-float OIL_FLOW_RATE  = 19.7;   // g/s
-float NAOH_FLOW_RATE = 4.2;   // g/s
+float OIL_FLOW_RATE  = 4.2;   // g/s
+float NAOH_FLOW_RATE = 19.7;   // g/s
 
 unsigned long oilPumpTime  = 0;
 unsigned long naohPumpTime = 0;
