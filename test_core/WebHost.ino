@@ -22,10 +22,8 @@ bool webCmdStart = false;
 // ---- Calculator trên web ----
 bool  webCalculated = false;
 float webSoap = 0.0;
-// ---- Lưu lượng bơm (đặt từ web, lưu vào NVS) ----
+// ---- Lưu lượng bơm (đặt từ web, lưu vào NVS; FLOW_MIN/FLOW_MAX khai báo ở Processing.ino) ----
 Preferences flowPrefs;
-const float FLOW_MIN = 0.1;     // g/s
-const float FLOW_MAX = 200.0;   // g/s
 
 // =====================================================
 // TRANG WEB (nằm trong flash)
@@ -55,6 +53,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .stop{background:#e53935;color:#fff;font-size:20px;padding:16px}
 .calc{background:#a7f3d0}
 .go{background:#26c6da;margin-top:8px}
+.rst{background:#e0e0e0;margin-top:4px}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .chip{padding:10px;border-radius:8px;text-align:center;font-size:14px;color:#fff;background:#e53935}
 .chip.on{background:#2e7d32}
@@ -103,20 +102,6 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
   <div class="card">
     <h2>Quá trình phản ứng</h2>
-    <div class="card">
-    <h2>Lưu lượng bơm (g/s)</h2>
-    <div class="frow"><span>Pump Oil hiện tại</span><b id="fOil">--</b></div>
-    <div class="row">
-    <input id="inOil" inputmode="decimal" placeholder="Lưu lượng mới" oninput="onFlow(this)">
-    <button class="calc" id="bFoil" onclick="setFlow('oil')">Set</button>
-    </div>
-    <div class="frow"><span>Pump NaOH hiện tại</span><b id="fNaoh">--</b></div>
-    <div class="row">
-    <input id="inNaoh" inputmode="decimal" placeholder="Lưu lượng mới" oninput="onFlow(this)">
-    <button class="calc" id="bFnaoh" onclick="setFlow('naoh')">Set</button>
-    </div>
-    <div id="fMsg" class="muted"></div>
-    </div>
     <div id="stName">--</div>
     <div class="bar" id="barBox"><i id="stBar"></i></div>
     <div id="stTime" class="muted"></div>
@@ -129,6 +114,22 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div id="stTemp"></div>
     <div id="stTarget" class="muted" style="margin-bottom:12px"></div>
     <button class="stop" onclick="stopAll()">STOP</button>
+  </div>
+
+  <div class="card">
+    <h2>Lưu lượng bơm (g/s)</h2>
+    <div class="frow"><span>Pump Oil hiện tại</span><b id="fOil">--</b></div>
+    <div class="row">
+      <input id="inOil" inputmode="decimal" placeholder="Lưu lượng mới" oninput="onFlow(this)">
+      <button class="calc" id="bFoil" onclick="setFlow('oil')">Set</button>
+    </div>
+    <div class="frow"><span>Pump NaOH hiện tại</span><b id="fNaoh">--</b></div>
+    <div class="row">
+      <input id="inNaoh" inputmode="decimal" placeholder="Lưu lượng mới" oninput="onFlow(this)">
+      <button class="calc" id="bFnaoh" onclick="setFlow('naoh')">Set</button>
+    </div>
+    <button class="rst" id="bFreset" onclick="resetFlow()">Mặc định</button>
+    <div id="fMsg" class="muted" style="margin-top:8px"></div>
   </div>
 </div>
 
@@ -200,6 +201,7 @@ function render(){
   $("fNaoh").textContent=S.naohF.toFixed(2)+" g/s";
   $("bFoil").disabled=run;
   $("bFnaoh").disabled=run;
+  $("bFreset").disabled=run;
 }
 
 async function getState(){
@@ -286,6 +288,7 @@ function onFlow(el){
   if(!/^\d{0,3}(\.\d{0,2})?$/.test(v)||parseFloat(v)>200) v=el.dataset.v||"";
   el.value=v;
   el.dataset.v=v;
+  $("fMsg").textContent="";
 }
 async function setFlow(p){
   const el=$(p==="oil"?"inOil":"inNaoh");
@@ -295,9 +298,41 @@ async function setFlow(p){
     if(r.ok){
       el.value="";
       el.dataset.v="";
+      if(typeof r.oilF==="number"){
+        $("fOil").textContent=r.oilF.toFixed(2)+" g/s";
+        if(S) S.oilF=r.oilF;
+      }
+      if(typeof r.naohF==="number"){
+        $("fNaoh").textContent=r.naohF.toFixed(2)+" g/s";
+        if(S) S.naohF=r.naohF;
+      }
       $("fMsg").textContent="Đã cập nhật lưu lượng "+name;
     }else if(r.err==="range"){
       $("fMsg").textContent="Lỗi: "+name+" chỉ nhận "+r.min+" – "+r.max+" g/s";
+    }else if(r.err==="busy"){
+      $("fMsg").textContent="Máy đang chạy, hãy đổi sau khi xong mẻ";
+    }else{
+      $("fMsg").textContent="Lệnh không hợp lệ";
+    }
+  }catch(e){
+    $("fMsg").textContent="Không gửi được lệnh tới máy";
+  }
+}
+async function resetFlow(){
+  try{
+    const r=await post("/api/flow/reset");
+    if(r.ok){
+      if(typeof r.oilF==="number"){
+        $("fOil").textContent=r.oilF.toFixed(2)+" g/s";
+        if(S) S.oilF=r.oilF;
+      }
+      if(typeof r.naohF==="number"){
+        $("fNaoh").textContent=r.naohF.toFixed(2)+" g/s";
+        if(S) S.naohF=r.naohF;
+      }
+      $("inOil").value="";$("inOil").dataset.v="";
+      $("inNaoh").value="";$("inNaoh").dataset.v="";
+      $("fMsg").textContent="Đã khôi phục lưu lượng mặc định";
     }else if(r.err==="busy"){
       $("fMsg").textContent="Máy đang chạy, hãy đổi sau khi xong mẻ";
     }else{
@@ -386,7 +421,7 @@ void handleState() {
   }
 
   String j;
-  j.reserve(480);
+  j.reserve(512);
 
   j += "{\"wifi\":{\"connected\":";   j += wifiOk ? "true" : "false";
   j += ",\"connecting\":";            j += wifiConnecting ? "true" : "false";
@@ -605,7 +640,49 @@ void handleFlow() {
   Serial.print(v, 2);
   Serial.println(" g/s");
 
-  sendJson("{\"ok\":true}");
+  if (currentMode == MODE_SETTINGS) drawSettingsFlowInfo();
+
+  String j = "{\"ok\":true,\"oilF\":";
+  j += String(OIL_FLOW_RATE, 2);
+  j += ",\"naohF\":";
+  j += String(NAOH_FLOW_RATE, 2);
+  j += "}";
+  sendJson(j);
+}
+
+// POST /api/flow/reset  (khôi phục mặc định và lưu NVS)
+void handleFlowReset() {
+
+  if (currentMode == MODE_PROCESSING) {
+    sendJson("{\"ok\":false,\"err\":\"busy\"}");
+    return;
+  }
+
+  OIL_FLOW_RATE  = DEFAULT_OIL_FLOW_RATE;
+  NAOH_FLOW_RATE = DEFAULT_NAOH_FLOW_RATE;
+
+  if (flowPrefs.begin("autosoap", false)) {
+    flowPrefs.putFloat("oilFlow",  OIL_FLOW_RATE);
+    flowPrefs.putFloat("naohFlow", NAOH_FLOW_RATE);
+    flowPrefs.putFloat("defOil",   DEFAULT_OIL_FLOW_RATE);
+    flowPrefs.putFloat("defNaoh",  DEFAULT_NAOH_FLOW_RATE);
+    flowPrefs.end();
+  }
+
+  Serial.print("WEB: flow reset -> oil=");
+  Serial.print(OIL_FLOW_RATE, 2);
+  Serial.print(" g/s | naoh=");
+  Serial.print(NAOH_FLOW_RATE, 2);
+  Serial.println(" g/s");
+
+  if (currentMode == MODE_SETTINGS) drawSettingsFlowInfo();
+
+  String j = "{\"ok\":true,\"oilF\":";
+  j += String(OIL_FLOW_RATE, 2);
+  j += ",\"naohF\":";
+  j += String(NAOH_FLOW_RATE, 2);
+  j += "}";
+  sendJson(j);
 }
 
 // =====================================================
@@ -635,7 +712,8 @@ void webHostBegin() {
   webServer.on("/api/calc",  HTTP_POST, handleCalc);
   webServer.on("/api/start", HTTP_POST, handleStart);
   webServer.on("/api/stop",  HTTP_POST, handleStop);
-  webServer.on("/api/flow",  HTTP_POST, handleFlow);
+  webServer.on("/api/flow",       HTTP_POST, handleFlow);
+  webServer.on("/api/flow/reset", HTTP_POST, handleFlowReset);
 
   webServer.onNotFound([]() {
     webServer.send(404, "text/plain", "Not found");

@@ -153,6 +153,11 @@ void setPTC(bool state);
 void webHostBegin();
 void webHostLoop();
 void drawWebInfo();
+void drawSettingsFlowInfo();
+bool isPumpActive();
+
+extern float OIL_FLOW_RATE;
+extern float NAOH_FLOW_RATE;
 
 // =====================================================
 // BUTTON HIT TEST
@@ -1176,6 +1181,39 @@ void calLoop(bool justPressed) {
 }
 
 // =====================================================
+// SETTINGS FLOW INFO
+// =====================================================
+
+void drawSettingsFlowInfo() {
+
+  tft.fillRect(
+    20, 193,
+    440, 24,
+    BG_COLOR
+  );
+
+  tft.setTextDatum(
+    MC_DATUM
+  );
+
+  tft.setTextColor(
+    TFT_DARKGREY,
+    BG_COLOR
+  );
+
+  String flowInfo =
+    "Oil: " + String(OIL_FLOW_RATE, 2) +
+    " g/s | NaOH: " + String(NAOH_FLOW_RATE, 2) + " g/s";
+
+  tft.drawString(
+    flowInfo,
+    240,
+    205,
+    2
+  );
+}
+
+// =====================================================
 // MODE SETTINGS
 // =====================================================
 
@@ -1221,6 +1259,8 @@ void enterSettings() {
   drawButton(
     btnTimerCalibration
   );
+
+  drawSettingsFlowInfo();
 
   drawButton(
     btnSettingsBack
@@ -1462,7 +1502,7 @@ void loop() {
     pressed;
 
 
-  delay(10);
+  delay(isPumpActive() ? 1 : 10);
 }
 
 // =====================================================

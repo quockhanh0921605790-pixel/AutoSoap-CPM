@@ -66,8 +66,11 @@ const unsigned long TEMP_CONVERSION_TIME = 750;
 // =====================================================
 
 // XXX = thay bằng giá trị thực nghiệm sau khi calibrate
-const float DEFAULT_OIL_FLOW_RATE  = 4.2f;   // g/s
-const float DEFAULT_NAOH_FLOW_RATE = 19.7f;  // g/s
+const float DEFAULT_OIL_FLOW_RATE  = 21.27f;  // g/s (trung bình 5 lần đo 10s)
+const float DEFAULT_NAOH_FLOW_RATE = 27.90f;  // g/s (trung bình 8 lần đo 10s)
+
+const float FLOW_MIN = 0.1f;     // g/s
+const float FLOW_MAX = 200.0f;   // g/s
 
 float OIL_FLOW_RATE  = DEFAULT_OIL_FLOW_RATE;
 float NAOH_FLOW_RATE = DEFAULT_NAOH_FLOW_RATE;
@@ -1197,15 +1200,30 @@ void updateProcessingTemperature() {
   }
 }
 
+bool isPumpActive() {
+  return (currentMode == MODE_PROCESSING) &&
+         (processingState == PROC_OIL_ON || processingState == PROC_NAOH_ON);
+}
+
 void calculatePumpTimes() {
 
+  if (!(OIL_FLOW_RATE >= FLOW_MIN)) {
+    Serial.println("WARN: invalid OIL_FLOW_RATE -> fallback to default");
+    OIL_FLOW_RATE = DEFAULT_OIL_FLOW_RATE;
+  }
+
+  if (!(NAOH_FLOW_RATE >= FLOW_MIN)) {
+    Serial.println("WARN: invalid NAOH_FLOW_RATE -> fallback to default");
+    NAOH_FLOW_RATE = DEFAULT_NAOH_FLOW_RATE;
+  }
+
   // Oil
-  oilPumpTime =
-    (unsigned long)((oilValue / OIL_FLOW_RATE) * 1000.0);
+  long oilMs = lroundf((oilValue / OIL_FLOW_RATE) * 1000.0f);
+  oilPumpTime = (oilMs > 0) ? (unsigned long)oilMs : 0UL;
 
   // NaOH Solution 30%
-  naohPumpTime =
-    (unsigned long)((naohSolutionValue / NAOH_FLOW_RATE) * 1000.0);
+  long naohMs = lroundf((naohSolutionValue / NAOH_FLOW_RATE) * 1000.0f);
+  naohPumpTime = (naohMs > 0) ? (unsigned long)naohMs : 0UL;
 
 
   Serial.println("===== PUMP CALCULATION =====");
